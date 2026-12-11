@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { FeatureId, NavTab } from "../types/nexus";
 import { useNexusData } from "../contexts/NexusDataContext";
 import { PIPELINE_STEPS } from "../utils/featureCatalog";
+import { getAvailableDocumentCount } from "../services/bundledDocuments";
 
 interface OverviewPageProps {
   onNavigate: (tab: NavTab) => void;
@@ -165,9 +166,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onOpenFeature }) => 
   const activeQueueCount = uploadTasks.filter(
     (t) => t.stage !== "done" && t.stage !== "error"
   ).length;
+  const availableDocumentCount = getAvailableDocumentCount(documents);
 
   const stats = [
-    { label: "Documents", value: String(documents.length) },
+    { label: "Documents", value: String(availableDocumentCount) },
     { label: "Chunks", value: String(chunks.length) },
     { label: "Queries", value: String(queryLogs.length) },
     { label: "Grounded", value: avgGrounded },

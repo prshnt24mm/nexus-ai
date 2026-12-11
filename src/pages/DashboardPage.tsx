@@ -11,6 +11,10 @@ import {
 } from "../types/nexus";
 import { MARQUEE_ROW_1, MARQUEE_ROW_2 } from "../utils/featureCatalog";
 import { fileTypeColor, formatBytes, hasSourcePage } from "../utils/ragMath";
+import {
+  getAvailableDocumentCount,
+  getBundledDocumentNames,
+} from "../services/bundledDocuments";
 
 interface DashboardPageProps {
   onOpenFeature: (feature: FeatureId) => void;
@@ -283,13 +287,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
       : 0;
   const lastQueryLatency = queryLogs[0]?.latencyMs ?? 0;
 
-  const fileTypeEntries = Object.entries(
-    documents.reduce<Record<string, number>>((acc, d) => {
-      acc[d.fileType] = (acc[d.fileType] || 0) + 1;
-      return acc;
-    }, {})
-  );
-  const totalDocs = Math.max(1, documents.length);
+  const bundledDocumentNames = getBundledDocumentNames(documents);
+  const availableDocumentCount = getAvailableDocumentCount(documents);
+  const availableDocumentNames = [
+    ...documents.map((document) => document.name),
+    ...bundledDocumentNames,
+  ];
+  const fileTypeCounts = documents.reduce<Record<string, number>>((acc, d) => {
+    acc[d.fileType] = (acc[d.fileType] || 0) + 1;
+    return acc;
+  }, {});
+  fileTypeCounts.PDF = (fileTypeCounts.PDF || 0) + bundledDocumentNames.length;
+  const fileTypeEntries = Object.entries(fileTypeCounts);
+  const totalDocs = Math.max(1, availableDocumentCount);
   const maxDocChunks = Math.max(1, ...documents.map((d) => d.chunkCount));
 
   const embeddedChunkPct =
@@ -307,22 +317,29 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
         )
       : 0;
   const indexedDocPct =
-    documents.length > 0
+    availableDocumentCount > 0
       ? Math.round(
-          (documents.filter((d) => d.status === "indexed").length / documents.length) * 100
+          ((documents.filter((d) => d.status === "indexed").length +
+            bundledDocumentNames.length) /
+            availableDocumentCount) *
+            100
         )
       : 0;
 
   const dynamicPrompts =
-    documents.length > 0
+    availableDocumentNames.length > 0
       ? [
-          `Summarize ${documents[0].name}`,
-          `What are the key points in ${documents[0].name}?`,
-          ...(documents[1]
-            ? [`Compare ${documents[0].name} and ${documents[1].name}`]
+          `Summarize ${availableDocumentNames[0]}`,
+          `What are the key points in ${availableDocumentNames[0]}?`,
+          ...(availableDocumentNames[1]
+            ? [`Compare ${availableDocumentNames[0]} and ${availableDocumentNames[1]}`]
             : ["List the main definitions from my uploaded documents"]),
         ]
       : [];
+  const recentDocuments = [
+    ...documents.slice(0, 4).map((document) => ({ kind: "uploaded" as const, document })),
+    ...bundledDocumentNames.map((name) => ({ kind: "shared" as const, name })),
+  ].slice(0, 4);
 
   const runAsk = async (qText: string) => {
     const clean = qText.trim();
@@ -443,8 +460,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
           : "API offline";
 
   const featuredCitationLabel =
-    documents.length > 0
-      ? `${documents[0].name.replace(/\.[^.]+$/, "").slice(0, 14)} · p.1`
+    availableDocumentNames.length > 0
+      ? `${availableDocumentNames[0].replace(/\.[^.]+$/, "").slice(0, 14)} · p.1`
       : "Cited · p.1";
 
   return (
@@ -492,7 +509,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
 
       {/* Dashboard v2 4-Scene Interactive Three.js Stage */}
       <Dashboard3DStage
-        docCount={documents.length}
+        docCount={availableDocumentCount}
         chunkCount={chunks.length}
         queryCount={queryLogs.length}
         featuredCitationLabel={featuredCitationLabel}
@@ -518,7 +535,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
         <div className="nx-card st-spark rv">
           <small className="text-[#8b94a0]">Documents</small>
           <b className="num block text-[34px] leading-[1.2] font-bold tabular-nums">
-            {documents.length}
+            {availableDocumentCount}
           </b>
           <svg viewBox="0 0 100 30">
             <polyline pathLength={1} points="0,24 15,20 30,22 45,14 60,16 75,8 100,4" />
@@ -584,7 +601,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={
-                documents.length > 0
+                availableDocumentCount > 0
                   ? "Ask a question..."
                   : "Ask NEXUS anything..."
               }
@@ -845,15 +862,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
           )}
 
           <ul className="m-0 p-0">
-            {documents.slice(0, 4).map((docItem) => {
-              const col = fileTypeColor(docItem.fileType);
-              return (
-                <li key={docItem.id} className="nx-li">
+            {recentDocuments.map((item) =>
+              item.kind === "uploaded" ? (
+                <li key={item.document.id} className="nx-li">
                   <span
                     className="nx-ic"
-                    style={{ background: `${col}22`, color: col }}
+                    style={{
+                      background: `${fileTypeColor(item.document.fileType)}22`,
+                      color: fileTypeColor(item.document.fileType),
+                    }}
                   >
-                    {docItem.fileType}
+                    {item.document.fileType}
                   </span>
                   <button
                     type="button"
@@ -861,24 +880,41 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
                     className="min-w-0 flex-1 text-left"
                   >
                     <b className="block truncate font-medium text-[#f3f5f8] hover:text-[#38e0ff]">
-                      {docItem.name}
+                      {item.document.name}
                     </b>
                     <small className="text-[#8b94a0]">
-                      {docItem.chunkCount} chunks · {formatBytes(docItem.sizeBytes)}
+                      {item.document.chunkCount} chunks · {formatBytes(item.document.sizeBytes)}
                     </small>
                   </button>
                   <button
                     type="button"
-                    onClick={() => void removeDocument(docItem)}
+                    onClick={() => void removeDocument(item.document)}
                     className="rounded-lg p-1.5 text-[#8b94a0] transition hover:bg-[#ff5d73]/15 hover:text-[#ff5d73]"
-                    title={`Delete ${docItem.name}`}
+                    title={`Delete ${item.document.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </li>
-              );
-            })}
-            {documents.length === 0 && (
+              ) : (
+                <li key={`shared-${item.name}`} className="nx-li">
+                  <span className="nx-ic" style={{ background: "#38e0ff22", color: "#38e0ff" }}>
+                    PDF
+                  </span>
+                  <a
+                    href={`/documents/${encodeURIComponent(item.name)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-w-0 flex-1"
+                  >
+                    <b className="block truncate font-medium text-[#f3f5f8] hover:text-[#38e0ff]">
+                      {item.name}
+                    </b>
+                    <small className="text-[#8b94a0]">Included PDF · searchable and study-ready</small>
+                  </a>
+                </li>
+              )
+            )}
+            {recentDocuments.length === 0 && (
               <li className="py-6 text-center text-xs text-[#8b94a0]">
                 No documents uploaded yet. Drag &amp; drop or click Upload to index PDF, DOCX, TXT,
                 MD, or CSV files.
@@ -952,7 +988,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
           <div>
             <h2 className="text-lg font-bold">Study assistant</h2>
             <p className="mb-3.5 text-[13px] text-[#8b94a0]">
-              {currentCard ? "Tap the card to flip it" : "Generate flashcards from your files"}
+              {currentCard
+                ? "Tap the card to flip it"
+                : `Generate flashcards from ${availableDocumentCount} available documents`}
             </p>
             {currentCard ? (
               <div
@@ -975,9 +1013,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
               </div>
             ) : (
               <div className="flex h-[150px] items-center justify-center rounded-[14px] border border-dashed border-[#222229] px-4 text-center text-xs text-[#8b94a0]">
-                {documents.length > 0
-                  ? "Click ✦ AI Deck below to generate grounded flashcards from your documents."
-                  : "Upload at least one document, then click ✦ AI Deck."}
+                  {availableDocumentCount > 0
+                    ? "Click ✦ AI Deck to generate grounded flashcards from your available documents."
+                    : "Upload at least one document, then click ✦ AI Deck."}
               </div>
             )}
           </div>
@@ -1001,7 +1039,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenFeature }) =
             </div>
             <button
               type="button"
-              disabled={generatingDeck || documents.length === 0}
+              disabled={generatingDeck || availableDocumentCount === 0}
               onClick={() => void handleGenerateDeck()}
               className="nx-chip text-xs text-[#38e0ff] disabled:opacity-40"
             >

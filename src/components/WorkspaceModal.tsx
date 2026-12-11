@@ -41,6 +41,10 @@ import { CitedMarkdown } from "./CitedMarkdown";
 import { RagDebugPanel } from "./RagDebugPanel";
 import { formatBytes, hasSourcePage } from "../utils/ragMath";
 import { BUNDLED_PDF_FILES } from "../data/bundledPdfs";
+import {
+  getAvailableDocumentCount,
+  getBundledDocumentNames,
+} from "../services/bundledDocuments";
 
 interface WorkspaceModalProps {
   activeFeature: FeatureId | null;
@@ -354,6 +358,8 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
   };
 
   const nowMs = Date.now();
+  const availableDocumentCount = getAvailableDocumentCount(documents);
+  const bundledDocumentNames = getBundledDocumentNames(documents);
   const filteredDocuments = documents.filter((d) => {
     const matchesType = docTypeFilter === "ALL" || d.fileType === docTypeFilter;
     const q = docSearch.trim().toLowerCase();
@@ -544,11 +550,9 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
                       <div className="flex h-full flex-col items-center justify-center py-12 text-center text-sm text-[#8b94a0]">
                         <p className="font-medium text-white">Grounded Document Chat</p>
                         <p className="mt-1 max-w-md text-xs">
-                          {documents.length > 0
-                            ? `Ask questions across your ${documents.length} uploaded document(s) (${chunks.length} embedded chunks). Answers cite supporting passages and show PDF pages when available — press Enter to send, Shift+Enter for a new line.`
-                            : "Upload at least one PDF, DOCX, TXT, MD, or CSV file in Documents to ask grounded questions."}
+                          `Ask questions across ${availableDocumentCount} available documents, including ${bundledDocumentNames.length} shared PDFs and ${documents.length} uploads (${chunks.length} uploaded chunks). Answers cite supporting passages and show PDF pages when available — press Enter to send, Shift+Enter for a new line.`
                         </p>
-                        {documents.length === 0 && (
+                        {availableDocumentCount === 0 && (
                           <button
                             type="button"
                             onClick={() => onSelectFeature("docs")}
@@ -802,9 +806,12 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
               <div className="space-y-5">
                 <section className="space-y-3 rounded-xl border border-[#222229] bg-[#050609] p-4">
                   <div>
-                    <h3 className="text-sm font-bold text-white">Featured PDFs</h3>
+                    <h3 className="text-sm font-bold text-white">
+                      Featured PDFs ({BUNDLED_PDF_FILES.length})
+                    </h3>
                     <p className="mt-1 text-xs text-[#9cb0bc]">
-                      Public PDFs · included in document-grounded answers with citations
+                      {availableDocumentCount} total documents available · shared PDFs are included
+                      in answers and Study Assistant
                     </p>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -1071,7 +1078,8 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs text-[#8b94a0]">
                     <span>
-                      Showing {filteredDocuments.length} of {documents.length} document(s)
+                      Showing {filteredDocuments.length} of {documents.length} uploaded document(s)
+                      {" · "}{bundledDocumentNames.length} shared PDF(s) available
                     </span>
                     <span className="tabular-nums">
                       {chunks.length} total embedded chunks
@@ -1082,7 +1090,7 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
                   {filteredDocuments.length === 0 ? (
                     <div className="rounded-xl border border-[#222229] bg-[#050609] p-6 text-center text-xs text-[#8b94a0]">
                       {documents.length === 0
-                        ? "No documents uploaded yet. Upload a PDF, DOCX, TXT, MD, or CSV above to begin."
+                        ? `No uploaded documents yet. The ${BUNDLED_PDF_FILES.length} shared PDFs above are ready to search and study; upload more files here.`
                         : "No documents match your current search or filter."}
                     </div>
                   ) : (
@@ -1266,9 +1274,9 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
               <div className="space-y-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-[#222229] bg-[#0a0b10] p-3.5">
-                    <div className="text-[11px] text-[#8b94a0]">Documents Indexed</div>
+                    <div className="text-[11px] text-[#8b94a0]">Documents Available</div>
                     <div className="num mt-1 text-xl font-bold text-white tabular-nums">
-                      {documents.length}
+                      {availableDocumentCount}
                     </div>
                   </div>
                   <div className="rounded-xl border border-[#222229] bg-[#0a0b10] p-3.5">
@@ -1548,7 +1556,7 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
 
                   <button
                     type="button"
-                    disabled={studyBusy || documents.length === 0}
+                    disabled={studyBusy || availableDocumentCount === 0}
                     onClick={async () => {
                       setStudyBusy(true);
                       try {
@@ -1576,8 +1584,8 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
                   <div className="rounded-xl border border-[#222229] bg-[#050609] p-8 text-center text-xs text-[#8b94a0]">
                     <BookOpen className="mx-auto mb-2 h-6 w-6 text-[#38e0ff]" />
                     <p>
-                      No study decks yet. Upload documents and click Generate to create grounded
-                      flashcards and multiple-choice questions from your real content.
+                      No study decks yet. Generate grounded flashcards and multiple-choice
+                      questions from the included PDFs or your uploaded documents.
                     </p>
                   </div>
                 ) : studyMode === "cards" ? (

@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useAuth } from "./AuthContext";
 import {
+  DEFAULT_RAG_SETTINGS,
   DEFAULT_AUTOMATIONS,
   DEFAULT_INTEGRATIONS,
-  DEFAULT_RAG_SETTINGS,
   type AutomationRules,
   type ChatMessage,
   type CitationRecord,
@@ -69,6 +69,7 @@ import {
   hasRelevantBundledPassage,
   type BundledDocumentCorpus,
 } from "../services/bundledDocuments";
+import { selectStudyPassages } from "../utils/studyAssistant";
 import {
   MAX_FILE_SIZE_BYTES,
   rankChunksByVector,
@@ -1734,37 +1735,35 @@ export const NexusDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const generateStudyDeck = async (title?: string): Promise<StudyDeck> => {
-    if (chunks.length === 0) {
-      throw new Error(
-        "Upload at least one document so Study Assistant can generate flashcards and quizzes."
+    const settings = profile?.settings ?? DEFAULT_RAG_SETTINGS;
+    let bundledChunks: DocumentChunk[] = [];
+    try {
+      const bundledCorpus = await getBundledDocumentCorpus(
+        settings.chunkSize,
+        settings.chunkOverlap
       );
-    }
-    appendLog("Generating AI flashcards & quiz from indexed passages...");
-    const passagesByDocument = new Map<string, typeof chunks>();
-    for (const chunk of chunks) {
-      const list = passagesByDocument.get(chunk.documentId) ?? [];
-      list.push(chunk);
-      passagesByDocument.set(chunk.documentId, list);
-    }
-    const samplePassages: Array<{ documentName: string; pageNumber: number; text: string }> = [];
-    for (const documentChunks of passagesByDocument.values()) {
-      if (samplePassages.length >= 12) break;
-      const step = Math.max(1, Math.floor(documentChunks.length / 3));
-      for (let i = 0; i < documentChunks.length && samplePassages.length < 12; i += step) {
-        const chunk = documentChunks[i];
-        samplePassages.push({
-          documentName: chunk.documentName,
-          pageNumber: hasSourcePage(chunk.documentName, chunk.pageNumber)
-            ? chunk.pageNumber
-            : 0,
-          text: chunk.text,
-        });
+      bundledChunks = bundledCorpus.chunks;
+    } catch (err) {
+      if (chunks.length === 0) {
+        throw err;
       }
+      const message = err instanceof Error ? err.message : "Unable to load shared PDFs.";
+      appendLog(`Shared PDFs unavailable for Study Assistant: ${message}`);
+      showToast("Shared PDFs could not be loaded; generating from your uploaded documents.");
     }
+
+    const samplePassages = selectStudyPassages([...chunks, ...bundledChunks]);
+    if (samplePassages.length === 0) {
+      throw new Error("No readable document passages are available for Study Assistant.");
+    }
+    appendLog(`Generating AI flashcards & quiz from ${samplePassages.length} document passages...`);
     const res = await generateStudyCardsApi(
       { passages: samplePassages, count: 6 },
       functionsBaseUrl
     );
+    if (res.cards.length === 0) {
+      throw new Error("The AI did not return any study cards. Try generating the deck again.");
+    }
     const deckTitle = title || `Study Deck (${new Date().toLocaleDateString()})`;
 
     if (isCloudSignedIn && user) {

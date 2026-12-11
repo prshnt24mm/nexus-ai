@@ -4,6 +4,22 @@ import { rankChunksByVector, splitTextIntoChunks } from "../utils/ragMath";
 
 export { BUNDLED_PDF_FILES } from "../data/bundledPdfs";
 
+export function getBundledDocumentNames(
+  uploadedDocuments: readonly Pick<NexusDocument, "name">[] = []
+): string[] {
+  const uploadedNames = new Set(uploadedDocuments.map((document) => document.name.toLowerCase()));
+  return BUNDLED_PDF_FILES.filter((name) => !uploadedNames.has(name.toLowerCase()));
+}
+
+export function getAvailableDocumentCount(
+  uploadedDocuments: readonly Pick<NexusDocument, "name">[] = []
+): number {
+  return new Set([
+    ...BUNDLED_PDF_FILES.map((name) => name.toLowerCase()),
+    ...uploadedDocuments.map((document) => document.name.toLowerCase()),
+  ]).size;
+}
+
 export interface BundledDocumentCorpus {
   documents: NexusDocument[];
   chunks: DocumentChunk[];
