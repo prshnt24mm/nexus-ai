@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user workspace profile, RAG preferences, integrations, and automation flags.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "settings": { "type": "object" },
+        "integrations": { "type": "object" },
+        "automations": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "settings", "integrations", "automations", "createdAt", "updatedAt"]
+    },
+    "NexusDocument": {
+      "title": "NexusDocument",
+      "description": "Uploaded document metadata stored per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileType": { "type": "string", "enum": ["PDF", "DOCX", "TXT", "MD", "CSV"] },
+        "sizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "knowledgeBaseId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["processing", "indexed", "error"] },
+        "preview": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "fileType", "sizeBytes", "chunkCount", "storagePath", "knowledgeBaseId", "status", "preview", "createdAt", "updatedAt"]
+    },
+    "DocumentChunk": {
+      "title": "DocumentChunk",
+      "description": "Text chunk with Gemini embedding vector for RAG retrieval.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "documentName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "knowledgeBaseId": { "type": "string", "maxLength": 128 },
+        "chunkIndex": { "type": "number" },
+        "pageNumber": { "type": "number" },
+        "topic": { "type": "string", "maxLength": 160 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "embedding": { "type": "array" },
+        "tokenEstimate": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "documentId", "documentName", "knowledgeBaseId", "chunkIndex", "pageNumber", "topic", "text", "embedding", "tokenEstimate", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Private RAG chat conversation header.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "messageCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual user or grounded assistant message inside a conversation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "groundedScore": { "type": "number" },
+        "latencyMs": { "type": "number" },
+        "sources": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "content", "groundedScore", "latencyMs", "sources", "createdAt"]
+    },
+    "KnowledgeBase": {
+      "title": "KnowledgeBase",
+      "description": "Logical knowledge base grouping documents.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "description", "createdAt"]
+    },
+    "DocumentCollection": {
+      "title": "DocumentCollection",
+      "description": "User-curated subject or exam document collection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "documentIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "documentIds", "createdAt", "updatedAt"]
+    },
+    "CitationRecord": {
+      "title": "CitationRecord",
+      "description": "Auditable source citation produced during a RAG query.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "question": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "documentName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "pageNumber": { "type": "number" },
+        "snippet": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "score": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "question", "documentName", "pageNumber", "snippet", "score", "createdAt"]
+    },
+    "QueryLog": {
+      "title": "QueryLog",
+      "description": "Real user RAG query analytics entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "question": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "groundedScore": { "type": "number" },
+        "latencyMs": { "type": "number" },
+        "sourceLabels": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "question", "groundedScore", "latencyMs", "sourceLabels", "createdAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Workspace member or pending collaborator invite.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "role": { "type": "string", "enum": ["Owner", "Editor", "Viewer", "Invited"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "email", "role", "createdAt", "updatedAt"]
+    },
+    "StudyDeck": {
+      "title": "StudyDeck",
+      "description": "AI-generated study flashcards and quiz items derived from user documents.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "cards": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "cards", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User workspace settings, profile, integrations, and automations."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/NexusDocument" },
+      "description": "User uploaded document metadata."
+    },
+    "/users/{userId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DocumentChunk" },
+      "description": "User document text chunks and Gemini embedding vectors."
+    },
+    "/users/{userId}/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User chat conversation sessions."
+    },
+    "/users/{userId}/conversations/{convId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chat messages within a user conversation."
+    },
+    "/users/{userId}/knowledgeBases/{kbId}": {
+      "schema": { "$ref": "#/entities/KnowledgeBase" },
+      "description": "User knowledge bases."
+    },
+    "/users/{userId}/collections/{colId}": {
+      "schema": { "$ref": "#/entities/DocumentCollection" },
+      "description": "User document collections."
+    },
+    "/users/{userId}/citations/{citId}": {
+      "schema": { "$ref": "#/entities/CitationRecord" },
+      "description": "User grounded citation history."
+    },
+    "/users/{userId}/queryLogs/{logId}": {
+      "schema": { "$ref": "#/entities/QueryLog" },
+      "description": "User query analytics logs."
+    },
+    "/users/{userId}/teamMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "User workspace team members and invites."
+    },
+    "/users/{userId}/studyDecks/{deckId}": {
+      "schema": { "$ref": "#/entities/StudyDeck" },
+      "description": "User generated study decks."
+    }
+  }
+}

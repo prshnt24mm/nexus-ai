@@ -1,0 +1,8 @@
+{
+  "name": "VectorDesk RAG Studio",
+  "description": "Full-stack Retrieval-Augmented Generation workbench with semantic embeddings, document ingestion, cited Q&A, retrieval debugging, and one-click ZIP project export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
